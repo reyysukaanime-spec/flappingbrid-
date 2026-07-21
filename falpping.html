@@ -1,0 +1,553 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+
+<title>Flappy Bird JS</title>
+
+<style>
+
+*{
+margin:0;
+padding:0;
+box-sizing:border-box;
+}
+
+body{
+background:linear-gradient(#6ec6ff,#b3ecff);
+overflow:hidden;
+display:flex;
+justify-content:center;
+align-items:center;
+height:100vh;
+font-family:Arial,sans-serif;
+}
+
+canvas{
+background:#87CEEB;
+border:5px solid #fff;
+border-radius:12px;
+box-shadow:0 0 20px rgba(0,0,0,.3);
+}
+
+</style>
+
+</head>
+
+<body>
+
+<canvas id="game" width="420" height="640"></canvas>
+
+<script>
+
+const canvas=document.getElementById("game");
+const ctx=canvas.getContext("2d");
+
+const audio=new(window.AudioContext||window.webkitAudioContext)();
+
+function beep(freq,duration,type="triangle"){
+
+const osc=audio.createOscillator();
+const gain=audio.createGain();
+
+osc.type=type;
+osc.frequency.value=freq;
+
+gain.gain.value=0.05;
+
+osc.connect(gain);
+gain.connect(audio.destination);
+
+osc.start();
+
+gain.gain.exponentialRampToValueAtTime(
+0.0001,
+audio.currentTime+duration
+);
+
+osc.stop(audio.currentTime+duration);
+
+}
+
+const bird={
+
+x:90,
+y:250,
+
+radius:18,
+
+velocity:0,
+
+gravity:0.45,
+
+jump:-8,
+
+color:"#FFD93D"
+
+};
+
+let pipes=[];
+
+let score=0;
+
+let frame=0;
+
+let gameOver=false;
+
+const pipeWidth=70;
+const gap=170;
+
+function spawnPipe(){
+
+const topHeight=
+Math.random()*220+60;
+
+pipes.push({
+
+x:canvas.width,
+
+top:topHeight,
+
+bottom:topHeight+gap,
+
+passed:false
+
+});
+
+}
+  function updateBird(){
+
+    bird.velocity += bird.gravity;
+    bird.y += bird.velocity;
+
+    if(bird.y + bird.radius > canvas.height-50){
+        bird.y = canvas.height-50-bird.radius;
+        gameOver = true;
+        beep(140,0.4,"sawtooth");
+    }
+
+    if(bird.y - bird.radius < 0){
+        bird.y = bird.radius;
+        bird.velocity = 0;
+    }
+
+}
+
+function updatePipes(){
+
+    frame++;
+
+    if(frame % 90 === 0){
+        spawnPipe();
+    }
+
+    for(let i=0;i<pipes.length;i++){
+
+        let p = pipes[i];
+
+        p.x -= 3;
+
+        if(
+            bird.x+bird.radius>p.x &&
+            bird.x-bird.radius<p.x+pipeWidth &&
+            (
+                bird.y-bird.radius<p.top ||
+                bird.y+bird.radius>p.bottom
+            )
+        ){
+
+            gameOver=true;
+            beep(120,0.5,"square");
+
+        }
+
+        if(!p.passed && p.x+pipeWidth<bird.x){
+
+            p.passed=true;
+            score++;
+            beep(900,0.08);
+
+        }
+
+    }
+
+    pipes = pipes.filter(p=>p.x>-pipeWidth);
+
+}
+
+function update(){
+
+    if(gameOver) return;
+
+    updateBird();
+    updatePipes();
+
+}
+
+  function drawBackground(){
+
+    // Langit
+    ctx.fillStyle="#87CEEB";
+    ctx.fillRect(0,0,canvas.width,canvas.height);
+
+    // Matahari
+    ctx.beginPath();
+    ctx.arc(340,90,40,0,Math.PI*2);
+    ctx.fillStyle="#FFD93D";
+    ctx.fill();
+
+    // Awan
+    ctx.fillStyle="white";
+
+    ctx.beginPath();
+    ctx.arc(80,80,20,0,Math.PI*2);
+    ctx.arc(105,70,25,0,Math.PI*2);
+    ctx.arc(130,80,20,0,Math.PI*2);
+    ctx.fill();
+
+    ctx.beginPath();
+    ctx.arc(260,150,18,0,Math.PI*2);
+    ctx.arc(285,140,22,0,Math.PI*2);
+    ctx.arc(310,150,18,0,Math.PI*2);
+    ctx.fill();
+
+}
+
+function drawGround(){
+
+    ctx.fillStyle="#7CFC00";
+    ctx.fillRect(0,canvas.height-50,canvas.width,50);
+
+    ctx.fillStyle="#4CAF50";
+    ctx.fillRect(0,canvas.height-50,canvas.width,8);
+
+}
+
+function drawPipes(){
+
+    pipes.forEach(p=>{
+
+        ctx.fillStyle="#2ECC71";
+
+        // Pipa atas
+        ctx.fillRect(
+            p.x,
+            0,
+            pipeWidth,
+            p.top
+        );
+
+        // Tutup pipa atas
+        ctx.fillRect(
+            p.x-5,
+            p.top-20,
+            pipeWidth+10,
+            20
+        );
+
+        // Pipa bawah
+        ctx.fillRect(
+            p.x,
+            p.bottom,
+            pipeWidth,
+            canvas.height-p.bottom-50
+        );
+
+        // Tutup pipa bawah
+        ctx.fillRect(
+            p.x-5,
+            p.bottom,
+            pipeWidth+10,
+            20
+        );
+
+    });
+
+}
+
+function drawBird(){
+
+    ctx.beginPath();
+    ctx.arc(
+        bird.x,
+        bird.y,
+        bird.radius,
+        0,
+        Math.PI*2
+    );
+    ctx.fillStyle="#FFD93D";
+    ctx.fill();
+
+    // Mata
+    ctx.beginPath();
+    ctx.arc(
+        bird.x+6,
+        bird.y-5,
+        3,
+        0,
+        Math.PI*2
+    );
+    ctx.fillStyle="black";
+    ctx.fill();
+
+    // Paruh
+    ctx.beginPath();
+    ctx.moveTo(bird.x+bird.radius,bird.y);
+    ctx.lineTo(bird.x+bird.radius+10,bird.y-4);
+    ctx.lineTo(bird.x+bird.radius+10,bird.y+4);
+    ctx.closePath();
+    ctx.fillStyle="orange";
+    ctx.fill();
+
+}
+  function drawScore(){
+
+    ctx.fillStyle="white";
+    ctx.strokeStyle="black";
+    ctx.lineWidth=3;
+
+    ctx.font="bold 40px Arial";
+
+    ctx.strokeText(score,20,50);
+    ctx.fillText(score,20,50);
+
+}
+
+function drawGameOver(){
+
+    if(!gameOver) return;
+
+    ctx.fillStyle="rgba(0,0,0,.45)";
+    ctx.fillRect(0,0,canvas.width,canvas.height);
+
+    ctx.fillStyle="white";
+    ctx.textAlign="center";
+
+    ctx.font="bold 42px Arial";
+    ctx.fillText("GAME OVER",canvas.width/2,220);
+
+    ctx.font="24px Arial";
+    ctx.fillText("Skor : "+score,canvas.width/2,270);
+
+    ctx.font="20px Arial";
+    ctx.fillText("Tekan R atau Klik",canvas.width/2,320);
+
+    ctx.textAlign="left";
+
+}
+
+function draw(){
+
+    drawBackground();
+
+    drawPipes();
+
+    drawGround();
+
+    drawBird();
+
+    drawScore();
+
+    drawGameOver();
+
+}
+  function flap(){
+
+    if(gameOver) return;
+
+    if(audio.state==="suspended"){
+        audio.resume();
+    }
+
+    bird.velocity = bird.jump;
+
+    // Suara lompat
+    beep(700,0.08,"triangle");
+
+}
+
+function resetGame(){
+
+    bird.y = 250;
+    bird.velocity = 0;
+
+    pipes = [];
+
+    score = 0;
+
+    frame = 0;
+
+    gameOver = false;
+
+}
+
+document.addEventListener("keydown",e=>{
+
+    if(e.code==="Space"){
+
+        e.preventDefault();
+
+        if(gameOver){
+
+            resetGame();
+
+        }else{
+
+            flap();
+
+        }
+
+    }
+
+    if(e.key==="r"||e.key==="R"){
+
+        resetGame();
+
+    }
+
+});
+
+canvas.addEventListener("click",()=>{
+
+    if(gameOver){
+
+        resetGame();
+
+    }else{
+
+        flap();
+
+    }
+
+});
+  let clouds=[
+    {x:60,y:80,s:1},
+    {x:240,y:140,s:0.8},
+    {x:380,y:60,s:1.2}
+];
+
+function updateClouds(){
+
+    clouds.forEach(c=>{
+
+        c.x-=0.4*c.s;
+
+        if(c.x<-80){
+            c.x=canvas.width+50;
+            c.y=Math.random()*180+40;
+        }
+
+    });
+
+}
+
+function drawClouds(){
+
+    ctx.fillStyle="rgba(255,255,255,.9)";
+
+    clouds.forEach(c=>{
+
+        ctx.beginPath();
+
+        ctx.arc(c.x,c.y,20*c.s,0,Math.PI*2);
+        ctx.arc(c.x+22*c.s,c.y-10*c.s,25*c.s,0,Math.PI*2);
+        ctx.arc(c.x+45*c.s,c.y,20*c.s,0,Math.PI*2);
+
+        ctx.fill();
+
+    });
+
+}
+
+// Ganti fungsi drawBackground sebelumnya dengan ini
+drawBackground=function(){
+
+    ctx.fillStyle="#87CEEB";
+    ctx.fillRect(0,0,canvas.width,canvas.height);
+
+    // Matahari
+    ctx.beginPath();
+    ctx.arc(340,90,40,0,Math.PI*2);
+    ctx.fillStyle="#FFD93D";
+    ctx.fill();
+
+    drawClouds();
+
+};
+
+// Simpan fungsi update lama
+const oldUpdate=update;
+
+update=function(){
+
+    if(!gameOver){
+        updateClouds();
+    }
+
+    oldUpdate();
+
+};
+  // Burung sedikit berputar mengikuti arah terbang
+const oldDrawBird = drawBird;
+
+drawBird = function(){
+
+    ctx.save();
+
+    ctx.translate(bird.x,bird.y);
+
+    let angle = bird.velocity * 0.06;
+
+    if(angle > 0.7) angle = 0.7;
+    if(angle < -0.5) angle = -0.5;
+
+    ctx.rotate(angle);
+
+    // Badan
+    ctx.beginPath();
+    ctx.arc(0,0,bird.radius,0,Math.PI*2);
+    ctx.fillStyle="#FFD93D";
+    ctx.fill();
+
+    // Sayap
+    ctx.beginPath();
+    ctx.ellipse(-5,2,10,6,-0.4,0,Math.PI*2);
+    ctx.fillStyle="#F4B400";
+    ctx.fill();
+
+    // Mata
+    ctx.beginPath();
+    ctx.arc(6,-5,3,0,Math.PI*2);
+    ctx.fillStyle="black";
+    ctx.fill();
+
+    // Paruh
+    ctx.beginPath();
+    ctx.moveTo(bird.radius,0);
+    ctx.lineTo(bird.radius+10,-4);
+    ctx.lineTo(bird.radius+10,4);
+    ctx.closePath();
+    ctx.fillStyle="orange";
+    ctx.fill();
+
+    ctx.restore();
+
+};
+
+// Game Loop
+function gameLoop(){
+
+    update();
+
+    draw();
+
+    requestAnimationFrame(gameLoop);
+
+}
+
+gameLoop();
+  </script>
+
+</body>
+</html>
